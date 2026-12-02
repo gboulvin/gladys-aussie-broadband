@@ -8,8 +8,8 @@
     "de": "Aussie Broadband-Internet: Datenverbrauch und Kontingent",
     "es": "Internet de Aussie Broadband: consumo de datos y cuota"
   },
-  "version": "1.0.0",
-  "docker_image": "ghcr.io/gboulvin/gladys-aussie-broadband:1.0.0",
+  "version": "1.1.0",
+  "docker_image": "ghcr.io/gboulvin/gladys-aussie-broadband:1.1.0",
   "gladys_version": ">=5.3.0",
   "cover_image": "https://raw.githubusercontent.com/gboulvin/gladys-aussie-broadband/main/cover.png",
   "categories": ["network"],
