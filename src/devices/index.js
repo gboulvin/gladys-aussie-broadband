@@ -1,153 +1,187 @@
 // -----------------------------------------------------------------------------
-// Device registry.
+// Device registry and usage tracker.
 //
-// Add or remove device types here. Each device lives in its own file and
-// exposes the same shape:
-//   - key                        : short identifier (used in logs)
-//   - deviceExternalId(gladys)   : the device external_id (for dispatch)
-//   - buildDevice(gladys, config): the discovery payload sent to Gladys. Every
-//     feature carries `name`, `min`, `max`, `read_only` and `has_feedback`,
-//     even a text or image one (min: 0, max: 0): see switchDevice.js
-//   - onPoll(gladys, config)      (optional): periodic read, for a device
-//     published with a `poll_frequency` (see createPoller below)
-//   - onSetValue(gladys, {...})   (optional): run a user command
-//   - onGetImage(gladys, {...})   (optional): fresh camera capture, resolved
-//     as an `image/jpg;base64,...` string (cameras only)
-//   - startPush(gladys, config)   (optional): subscribe to a real-time stream
-//   - transport(gladys, config)   (optional): effective transport of the
-//     device, shown as a badge in Gladys. Either a plain string ('local' |
-//     'cloud' | 'unreachable') or an object `{ transport, degraded, message }`
-//     to also flag the "works, but not nominal" state (orange dot + tooltip)
-//   - identify(gladys, {...})     (optional): make the physical device signal
-//     itself (blink...), used by the `identify` manifest action
-//   - actions                     (optional): manifest action handlers, keyed
-//     by the action `key` declared in gladys-assistant-integration.json
-//   - sceneTriggers               (optional): keys of the manifest
-//     `scene_triggers` the device fires with `gladys.publishSceneEvent`
+// The devices are not static: one per broadband service of the account, found
+// by logging in to Aussie Broadband. The tracker owns the cloud session, the
+// list of services, the throttled polling and the scene triggers.
 // -----------------------------------------------------------------------------
 
-import { DEVICE_POLL_FREQUENCIES } from '@gladysassistant/integration-sdk';
-import { weatherStation } from './weatherStation.js';
-import { switchDevice } from './switchDevice.js';
-import { light } from './light.js';
-import { plug } from './plug.js';
-import { motionSensor } from './motionSensor.js';
-import { camera } from './camera.js';
+import { createLogger, DEVICE_POLL_FREQUENCIES } from '@gladysassistant/integration-sdk';
+import { AussieError, createClient } from '../aussie.js';
+import { buildDevice, deviceExternalId, publishUsage } from './broadband.js';
 
-export const DEVICE_BLUEPRINTS = [weatherStation, switchDevice, light, plug, motionSensor, camera];
+const logger = createLogger({ name: 'tracker' });
 
-// Every scene trigger key the devices fire: each one must be declared in the
-// manifest `scene_triggers` field, or the core answers 404 (see the tests).
-export const SCENE_TRIGGER_KEYS = DEVICE_BLUEPRINTS.flatMap((bp) => bp.sceneTriggers ?? []);
+// Scene trigger keys, as declared in the manifest. Keys are forever.
+export const USAGE_THRESHOLD_TRIGGER = 'usage_threshold_reached';
+export const USAGE_RESET_TRIGGER = 'usage_period_reset';
+export const SCENE_TRIGGER_KEYS = [USAGE_THRESHOLD_TRIGGER, USAGE_RESET_TRIGGER];
 
-/**
- * Build the discovery payload for Gladys (all devices).
- */
-export function buildDiscoveredDevices(gladys, config) {
-  return DEVICE_BLUEPRINTS.map((bp) => bp.buildDevice(gladys, config));
-}
-
-/**
- * Find the blueprint that owns a given device, from its external_id
- * (used to route onPoll / onSetValue / onGetImage to the right device).
- */
-export function findBlueprintByDevice(gladys, device) {
-  return DEVICE_BLUEPRINTS.find((bp) => bp.deviceExternalId(gladys) === device.external_id);
-}
+// Quota percentages the `usage_threshold_reached` trigger can filter on (the
+// `threshold` options of the manifest).
+export const THRESHOLDS = [80, 90, 100];
 
 // Gladys' poll ticks drift by a few milliseconds: a read due within the next
-// half-minute runs now, so a 300 s interval does not slip to 360 s.
+// half-minute runs now.
 const POLL_TOLERANCE_MS = DEVICE_POLL_FREQUENCIES.EVERY_MINUTES / 2;
 
-/**
- * Create the `onPoll` dispatcher: route the poll to the owner blueprint, at
- * the refresh interval the user chose (`poll_frequency` config, in seconds).
- *
- * Gladys polls a device at a fixed pace, read once when the device is
- * created and at most once a minute (DEVICE_POLL_FREQUENCIES). The polled
- * devices declare that minute, and the slower interval of the config is
- * applied here by skipping the polls in between: the user can change it at
- * any time, without re-creating the devices.
- *
- * Resolves `true` when the device was read, `false` when the poll was
- * skipped. A read that throws is retried at the next poll.
- */
-export function createPoller() {
+const toGigabytes = (mb) => (mb === null ? 0 : Math.round((mb / 1000) * 100) / 100);
+
+export function createTracker({ clientFactory = createClient } = {}) {
+  let client = null;
+  let credentialsKey = null;
+  let services = [];
+  // Per service id: what was last seen, and the thresholds already announced.
+  const seen = new Map();
   const lastReads = new Map();
-  return async function pollDevice(gladys, device, config) {
-    const blueprint = findBlueprintByDevice(gladys, device);
-    if (!blueprint || typeof blueprint.onPoll !== 'function') {
+
+  function configure(config) {
+    const key = `${config.username}\n${config.password}`;
+    if (key !== credentialsKey) {
+      credentialsKey = key;
+      client = config.username && config.password ? clientFactory(config) : null;
+      services = [];
+      seen.clear();
+      lastReads.clear();
+    }
+  }
+
+  function requireClient() {
+    if (!client) {
+      throw new AussieError('Enter the My Aussie username and password first', {
+        code: 'credentials',
+      });
+    }
+    return client;
+  }
+
+  async function refreshServices() {
+    services = await requireClient().getServices();
+    return services;
+  }
+
+  const findService = (gladys, externalId) =>
+    services.find((service) => deviceExternalId(gladys, service) === externalId);
+
+  async function fireTriggers(gladys, service, usage) {
+    const previous = seen.get(service.id);
+    const device = deviceExternalId(gladys, service);
+    const announced = previous?.announced ?? new Set();
+    const pending = [];
+    for (const threshold of THRESHOLDS) {
+      if (usage.usedPercent === null || usage.usedPercent < threshold) {
+        announced.delete(threshold);
+      } else if (!announced.has(threshold)) {
+        announced.add(threshold);
+        // The first read after a start only records: no event for a quota
+        // that was already crossed before the integration looked.
+        if (previous) {
+          pending.push([
+            USAGE_THRESHOLD_TRIGGER,
+            {
+              device,
+              threshold: String(threshold),
+              used_percent: usage.usedPercent,
+              remaining_gb: toGigabytes(usage.remainingMb),
+            },
+          ]);
+        }
+      }
+    }
+    if (previous && previous.usedMb !== null && usage.usedMb < previous.usedMb) {
+      pending.push([
+        USAGE_RESET_TRIGGER,
+        { device, previous_used_gb: toGigabytes(previous.usedMb) },
+      ]);
+    }
+    seen.set(service.id, { usedMb: usage.usedMb, announced });
+    for (const [key, data] of pending) {
+      try {
+        await gladys.publishSceneEvent(key, data);
+      } catch (err) {
+        // A refused event must not lose the states: log it and go on.
+        logger.error(`Scene event ${key} refused`, err);
+      }
+    }
+  }
+
+  /** Read the usage of one service, publish it, fire the triggers. */
+  async function refreshUsage(gladys, service) {
+    const usage = await requireClient().getUsage(service.id);
+    await publishUsage(gladys, service, usage);
+    await fireTriggers(gladys, service, usage);
+    lastReads.set(deviceExternalId(gladys, service), Date.now());
+    return usage;
+  }
+
+  /**
+   * `onPoll` dispatcher: read at the refresh interval of the config (seconds)
+   * although Gladys polls every minute. Resolves false when skipped.
+   */
+  async function poll(gladys, device, config) {
+    const service = findService(gladys, device.external_id);
+    if (!service) {
       return false;
     }
-    const now = Date.now();
     const lastRead = lastReads.get(device.external_id);
     if (
       lastRead !== undefined &&
-      now - lastRead < config.poll_frequency * 1000 - POLL_TOLERANCE_MS
+      Date.now() - lastRead < config.poll_frequency * 1000 - POLL_TOLERANCE_MS
     ) {
       return false;
     }
-    await blueprint.onPoll(gladys, config);
-    lastReads.set(device.external_id, now);
+    await refreshUsage(gladys, service);
     return true;
+  }
+
+  return {
+    configure,
+    refreshServices,
+    refreshUsage,
+    poll,
+    findService,
+    get services() {
+      return services;
+    },
+    get configured() {
+      return client !== null;
+    },
+    buildDiscoveredDevices: (gladys) => services.map((service) => buildDevice(gladys, service)),
   };
 }
 
-/**
- * Build the `publishTransports` payload: one entry per blueprint that reports
- * its effective transport (dual-channel devices). Devices with a single,
- * obvious channel simply do not implement `transport()`.
- *
- * A blueprint returns either a plain transport string, or an object
- * `{ transport, degraded, message }` when it needs to flag a degraded state
- * (SDK v0.7+): "it works, but not in the nominal mode" — e.g. local preferred
- * but refused, falling back to cloud. Entries WITHOUT `degraded` clear a
- * previously published degraded state, so nominal blueprints have nothing
- * special to do.
- */
-export function buildTransportEntries(gladys, config) {
-  return DEVICE_BLUEPRINTS.filter((bp) => typeof bp.transport === 'function').map((bp) => {
-    const reported = bp.transport(gladys, config);
-    const entry = typeof reported === 'string' ? { transport: reported } : reported;
-    return { external_id: bp.deviceExternalId(gladys), ...entry };
-  });
-}
-
-/**
- * Make a device signal itself (blink...) so the user can spot it among
- * identical hardware. Resolves `false` when the device has no way to.
- *
- * Written once, reached from three surfaces: the `identify` manifest action
- * (Configuration screen), the `identify_device` scene action (src/scenes.js)
- * and the button of the `demo_status` dashboard widget (src/widgets.js).
- */
-export async function signalDevice(gladys, externalId, config) {
-  const blueprint = findBlueprintByDevice(gladys, { external_id: externalId });
-  if (!blueprint || typeof blueprint.identify !== 'function') {
-    return false;
-  }
-  await blueprint.identify(gladys, { config });
-  return true;
-}
-
-/**
- * Handler of the `identify` manifest action: make the chosen device signal
- * itself, and say so under the button.
- *
- * `externalId` comes from the action's dynamic select (`"source": "devices"`
- * in the manifest): the Configuration screen populates the options with the
- * integration's OWN created devices (label = device name, value =
- * external_id), so the user never copies an identifier by hand.
- */
-export async function identifyDevice(gladys, externalId, config) {
-  if (!(await signalDevice(gladys, externalId, config))) {
+/** Message shown to the user for a failed call, in the four languages. */
+export function describeError(err) {
+  if (err?.code === 'credentials') {
     return {
-      en: 'This device has no way to signal itself.',
-      fr: 'Cet appareil ne peut pas se signaler.',
+      en: 'Login refused: check your My Aussie username and password.',
+      fr: 'Connexion refusée : vérifiez votre identifiant et mot de passe My Aussie.',
+      de: 'Anmeldung abgelehnt: Prüfen Sie Benutzername und Passwort von My Aussie.',
+      es: 'Acceso rechazado: compruebe su usuario y contraseña de My Aussie.',
     };
   }
   return {
-    en: 'Look around: the device is signalling itself.',
-    fr: "Regardez autour de vous : l'appareil se signale.",
+    en: 'Aussie Broadband could not be reached or answered an error, try again later.',
+    fr: 'Aussie Broadband est injoignable ou a répondu une erreur, réessayez plus tard.',
+    de: 'Aussie Broadband ist nicht erreichbar oder meldet einen Fehler, später erneut versuchen.',
+    es: 'Aussie Broadband no responde o devolvió un error, inténtelo más tarde.',
   };
+}
+
+/** Handler of the `test_connection` manifest action. */
+export async function testConnection(tracker) {
+  try {
+    const services = await tracker.refreshServices();
+    return {
+      en: `Connection OK: ${services.length} broadband service(s) found.`,
+      fr: `Connexion OK : ${services.length} service(s) internet trouvé(s).`,
+      de: `Verbindung OK: ${services.length} Breitbanddienst(e) gefunden.`,
+      es: `Conexión correcta: ${services.length} servicio(s) de banda ancha encontrado(s).`,
+    };
+  } catch (err) {
+    if (err instanceof AussieError) {
+      return describeError(err);
+    }
+    throw err;
+  }
 }

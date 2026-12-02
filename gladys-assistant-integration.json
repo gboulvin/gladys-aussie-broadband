@@ -3,177 +3,348 @@
   "type": "device",
   "name": "Aussie Broadband",
   "description": {
-    "en": "Aussie Broadband internet provider: data usage, service status",
-    "fr": "Intégration Aussie Broadband pour Gladys Assistant.",
-    "de": "Aussie Broadband-Integration für Gladys Assistant.",
-    "es": "Integración de Aussie Broadband para Gladys Assistant."
+    "en": "Aussie Broadband internet: data usage and quota tracking",
+    "fr": "Internet Aussie Broadband : consommation de données et quota",
+    "de": "Aussie Broadband-Internet: Datenverbrauch und Kontingent",
+    "es": "Internet de Aussie Broadband: consumo de datos y cuota"
   },
   "version": "1.0.0",
   "docker_image": "ghcr.io/gboulvin/gladys-aussie-broadband:1.0.0",
-  "gladys_version": ">=5.1.0",
+  "gladys_version": ">=5.3.0",
   "cover_image": "https://raw.githubusercontent.com/gboulvin/gladys-aussie-broadband/main/cover.png",
   "categories": ["network"],
-  "transports": ["local", "cloud"],
+  "transports": ["cloud"],
   "config_schema": [
     {
       "key": "intro",
       "type": "section",
-      "label": { "en": "Getting started", "fr": "Pour commencer" },
+      "label": {
+        "en": "Getting started",
+        "fr": "Pour commencer",
+        "de": "Erste Schritte",
+        "es": "Primeros pasos"
+      },
       "description": {
-        "en": "The demo weather station reads real data from the free Open-Meteo API: pick the coordinates to observe. No account, no API key.",
-        "fr": "La station météo de démonstration lit de vraies données via l'API gratuite Open-Meteo : choisissez les coordonnées à observer. Pas de compte, pas de clé d'API."
+        "en": "Sign in with your My Aussie account: the integration lists your broadband services and tracks their data usage. Your password stays in Gladys and is only sent to Aussie Broadband.",
+        "fr": "Connectez-vous avec votre compte My Aussie : l'intégration liste vos services internet et suit leur consommation de données. Votre mot de passe reste dans Gladys et n'est envoyé qu'à Aussie Broadband.",
+        "de": "Melden Sie sich mit Ihrem My-Aussie-Konto an: Die Integration listet Ihre Breitbanddienste auf und verfolgt deren Datenverbrauch. Ihr Passwort bleibt in Gladys und geht nur an Aussie Broadband.",
+        "es": "Inicie sesión con su cuenta My Aussie: la integración lista sus servicios de banda ancha y sigue su consumo de datos. Su contraseña permanece en Gladys y solo se envía a Aussie Broadband."
       },
       "links": [
         {
-          "url": "https://open-meteo.com/en/docs",
-          "label": { "en": "Open-Meteo documentation", "fr": "Documentation Open-Meteo" }
+          "url": "https://my.aussiebroadband.com.au",
+          "label": {
+            "en": "My Aussie portal",
+            "fr": "Portail My Aussie",
+            "de": "My-Aussie-Portal",
+            "es": "Portal My Aussie"
+          }
         }
       ]
     },
     {
-      "key": "latitude",
-      "type": "number",
-      "label": { "en": "Latitude", "fr": "Latitude" },
-      "description": {
-        "en": "Latitude used for the demo weather sensor.",
-        "fr": "Latitude utilisée par le capteur météo de démonstration."
+      "key": "username",
+      "type": "text",
+      "label": {
+        "en": "Username",
+        "fr": "Identifiant",
+        "de": "Benutzername",
+        "es": "Usuario"
       },
-      "placeholder": { "en": "e.g. 48.8566", "fr": "ex. 48.8566" },
-      "required": true,
-      "default": 48.8566,
-      "min": -90,
-      "max": 90
+      "description": {
+        "en": "Your My Aussie username (or email).",
+        "fr": "Votre identifiant My Aussie (ou e-mail).",
+        "de": "Ihr My-Aussie-Benutzername (oder E-Mail).",
+        "es": "Su usuario de My Aussie (o correo)."
+      },
+      "placeholder": {
+        "en": "e.g. name@example.com",
+        "fr": "ex. nom@exemple.com",
+        "de": "z. B. name@beispiel.de",
+        "es": "p. ej. nombre@ejemplo.com"
+      },
+      "required": true
     },
     {
-      "key": "longitude",
-      "type": "number",
-      "label": { "en": "Longitude", "fr": "Longitude" },
-      "description": {
-        "en": "Longitude used for the demo weather sensor.",
-        "fr": "Longitude utilisée par le capteur météo de démonstration."
+      "key": "password",
+      "type": "secret",
+      "label": {
+        "en": "Password",
+        "fr": "Mot de passe",
+        "de": "Passwort",
+        "es": "Contraseña"
       },
-      "placeholder": { "en": "e.g. 2.3522", "fr": "ex. 2.3522" },
-      "required": true,
-      "default": 2.3522,
-      "min": -180,
-      "max": 180
-    },
-    {
-      "key": "unit",
-      "type": "select",
-      "label": { "en": "Temperature unit", "fr": "Unité de température" },
-      "required": false,
-      "default": "celsius",
-      "options": [
-        { "value": "celsius", "label": { "en": "Celsius", "fr": "Celsius" } },
-        { "value": "fahrenheit", "label": { "en": "Fahrenheit", "fr": "Fahrenheit" } }
-      ]
+      "required": true
     },
     {
       "key": "poll_frequency",
       "type": "number",
-      "label": { "en": "Refresh interval (s)", "fr": "Intervalle de rafraîchissement (s)" },
+      "label": {
+        "en": "Refresh interval (s)",
+        "fr": "Intervalle de rafraîchissement (s)",
+        "de": "Aktualisierungsintervall (s)",
+        "es": "Intervalo de actualización (s)"
+      },
       "description": {
-        "en": "How often sensors are polled, in seconds (one minute minimum).",
-        "fr": "Fréquence d'interrogation des capteurs, en secondes (une minute minimum)."
+        "en": "How often the usage is read, in seconds (5 minutes minimum).",
+        "fr": "Fréquence de lecture de la consommation, en secondes (5 minutes minimum).",
+        "de": "Wie oft der Verbrauch gelesen wird, in Sekunden (mindestens 5 Minuten).",
+        "es": "Frecuencia de lectura del consumo, en segundos (mínimo 5 minutos)."
       },
       "required": false,
-      "default": 300,
-      "min": 60,
+      "default": 900,
+      "min": 300,
       "max": 3600
     }
   ],
   "actions": [
     {
-      "key": "test_weather",
-      "label": { "en": "Test the weather provider", "fr": "Tester le fournisseur météo" },
+      "key": "test_connection",
+      "label": {
+        "en": "Test the connection",
+        "fr": "Tester la connexion",
+        "de": "Verbindung testen",
+        "es": "Probar la conexión"
+      },
       "timeout_seconds": 30
-    },
-    {
-      "key": "identify",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "fields": [
-        {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
-        }
-      ]
     }
   ],
   "scene_triggers": [
     {
-      "key": "motion_detected",
-      "label": { "en": "Motion detected", "fr": "Mouvement détecté" },
+      "key": "usage_threshold_reached",
+      "label": {
+        "en": "Data quota threshold reached",
+        "fr": "Seuil de quota de données atteint",
+        "de": "Datenkontingent-Schwelle erreicht",
+        "es": "Umbral de cuota de datos alcanzado"
+      },
       "description": {
-        "en": "A demo motion sensor saw a person or an animal move.",
-        "fr": "Un détecteur de démonstration a vu bouger une personne ou un animal."
+        "en": "The data used by a service crossed a share of its monthly quota.",
+        "fr": "Les données utilisées par un service ont franchi une part de son quota mensuel.",
+        "de": "Der Datenverbrauch eines Dienstes hat einen Anteil seines Monatskontingents überschritten.",
+        "es": "Los datos usados por un servicio superaron una parte de su cuota mensual."
       },
       "fields": [
         {
           "key": "device",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Sensor", "fr": "Détecteur" }
+          "label": {
+            "en": "Service",
+            "fr": "Service",
+            "de": "Dienst",
+            "es": "Servicio"
+          }
         },
         {
-          "key": "target",
+          "key": "threshold",
           "type": "multi_select",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" },
+          "label": {
+            "en": "Threshold",
+            "fr": "Seuil",
+            "de": "Schwelle",
+            "es": "Umbral"
+          },
           "options": [
-            { "value": "person", "label": { "en": "Person", "fr": "Personne" } },
-            { "value": "animal", "label": { "en": "Animal", "fr": "Animal" } }
+            {
+              "value": "80",
+              "label": {
+                "en": "80 %",
+                "fr": "80 %",
+                "de": "80 %",
+                "es": "80 %"
+              }
+            },
+            {
+              "value": "90",
+              "label": {
+                "en": "90 %",
+                "fr": "90 %",
+                "de": "90 %",
+                "es": "90 %"
+              }
+            },
+            {
+              "value": "100",
+              "label": {
+                "en": "100 %",
+                "fr": "100 %",
+                "de": "100 %",
+                "es": "100 %"
+              }
+            }
           ]
         }
       ],
       "variables": [
         {
-          "key": "target",
+          "key": "threshold",
           "type": "string",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" }
+          "label": {
+            "en": "Threshold",
+            "fr": "Seuil",
+            "de": "Schwelle",
+            "es": "Umbral"
+          }
+        },
+        {
+          "key": "used_percent",
+          "type": "number",
+          "label": {
+            "en": "Quota used (%)",
+            "fr": "Quota utilisé (%)",
+            "de": "Genutztes Kontingent (%)",
+            "es": "Cuota usada (%)"
+          }
+        },
+        {
+          "key": "remaining_gb",
+          "type": "number",
+          "label": {
+            "en": "Remaining (GB)",
+            "fr": "Restant (Go)",
+            "de": "Verbleibend (GB)",
+            "es": "Restante (GB)"
+          }
+        }
+      ]
+    },
+    {
+      "key": "usage_period_reset",
+      "label": {
+        "en": "Usage period reset",
+        "fr": "Nouvelle période de consommation",
+        "de": "Neuer Verbrauchszeitraum",
+        "es": "Nuevo periodo de consumo"
+      },
+      "description": {
+        "en": "A service's data counter restarted for a new billing period.",
+        "fr": "Le compteur de données d'un service est reparti pour une nouvelle période.",
+        "de": "Der Datenzähler eines Dienstes wurde für einen neuen Zeitraum zurückgesetzt.",
+        "es": "El contador de datos de un servicio se reinició para un nuevo periodo."
+      },
+      "fields": [
+        {
+          "key": "device",
+          "type": "select",
+          "source": "devices",
+          "label": {
+            "en": "Service",
+            "fr": "Service",
+            "de": "Dienst",
+            "es": "Servicio"
+          }
+        }
+      ],
+      "variables": [
+        {
+          "key": "previous_used_gb",
+          "type": "number",
+          "label": {
+            "en": "Used last period (GB)",
+            "fr": "Utilisé la période passée (Go)",
+            "de": "Letzter Zeitraum genutzt (GB)",
+            "es": "Usado el periodo anterior (GB)"
+          }
         }
       ]
     }
   ],
   "scene_actions": [
     {
-      "key": "identify_device",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "description": {
-        "en": "Make a device signal itself (the demo light blinks).",
-        "fr": "Fait se signaler un appareil (la lampe de démonstration clignote)."
+      "key": "refresh_usage",
+      "label": {
+        "en": "Refresh data usage",
+        "fr": "Actualiser la consommation",
+        "de": "Datenverbrauch aktualisieren",
+        "es": "Actualizar el consumo de datos"
       },
-      "timeout_seconds": 15,
+      "description": {
+        "en": "Read the current data usage of a service now.",
+        "fr": "Lit maintenant la consommation de données d'un service.",
+        "de": "Liest jetzt den aktuellen Datenverbrauch eines Dienstes.",
+        "es": "Lee ahora el consumo de datos actual de un servicio."
+      },
+      "timeout_seconds": 30,
       "fields": [
         {
           "key": "device",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
+          "label": {
+            "en": "Service",
+            "fr": "Service",
+            "de": "Dienst",
+            "es": "Servicio"
+          },
           "required": true
         }
       ],
       "outputs": [
         {
-          "key": "signalled",
-          "type": "boolean",
-          "label": { "en": "Device signalled", "fr": "Appareil signalé" }
+          "key": "used_gb",
+          "type": "number",
+          "label": {
+            "en": "Used (GB)",
+            "fr": "Utilisé (Go)",
+            "de": "Genutzt (GB)",
+            "es": "Usado (GB)"
+          }
+        },
+        {
+          "key": "remaining_gb",
+          "type": "number",
+          "label": {
+            "en": "Remaining (GB)",
+            "fr": "Restant (Go)",
+            "de": "Verbleibend (GB)",
+            "es": "Restante (GB)"
+          }
+        },
+        {
+          "key": "used_percent",
+          "type": "number",
+          "label": {
+            "en": "Quota used (%)",
+            "fr": "Quota utilisé (%)",
+            "de": "Genutztes Kontingent (%)",
+            "es": "Cuota usada (%)"
+          }
         }
       ]
     }
   ],
   "widgets": [
     {
-      "key": "demo_status",
-      "label": { "en": "Demo status", "fr": "État de la démo" },
+      "key": "data_usage",
+      "label": {
+        "en": "Data usage",
+        "fr": "Consommation de données",
+        "de": "Datenverbrauch",
+        "es": "Consumo de datos"
+      },
       "description": {
-        "en": "Live temperature and plug power, plug connection and observed location.",
-        "fr": "Température et puissance en direct, connexion de la prise, position observée."
+        "en": "Quota gauge, data used and remaining, days before the reset.",
+        "fr": "Jauge de quota, données utilisées et restantes, jours avant le reset.",
+        "de": "Kontingentanzeige, genutzte und verbleibende Daten, Tage bis zum Reset.",
+        "es": "Indicador de cuota, datos usados y restantes, días hasta el reinicio."
       },
       "icon": "activity",
-      "action_timeout_seconds": 15
+      "action_timeout_seconds": 30,
+      "settings": [
+        {
+          "key": "service",
+          "type": "select",
+          "source": "devices",
+          "label": {
+            "en": "Service",
+            "fr": "Service",
+            "de": "Dienst",
+            "es": "Servicio"
+          }
+        }
+      ]
     }
-  ]
+  ],
+  "countries": ["AU"]
 }

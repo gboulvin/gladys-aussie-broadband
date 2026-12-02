@@ -13,5 +13,16 @@ the notes of the version's GitHub Release.
 ### Added
 
 - First version of the Aussie Broadband integration, created from the Gladys JavaScript template.
+- One device per broadband service of the My Aussie account, with data used, downloaded, uploaded, remaining, quota used (%) and days until the reset.
+- Scene triggers `usage_threshold_reached` (80, 90, 100 %) and `usage_period_reset`, scene action `refresh_usage`, and the `data_usage` dashboard widget.
+- "Test the connection" button; manifest texts and documentation in English, French, German and Spanish; Australia-only (`countries`), cloud transport.
+
+### Changed
+
+- SDK `@gladysassistant/integration-sdk` checked: already at the latest version (0.16.1).
+
+### Removed
+
+- The template's demo devices (weather station, plug, light, switch, motion sensor, camera), Open-Meteo driver, demo scene entries and widget.
 
 [Unreleased]: https://github.com/gboulvin/gladys-aussie-broadband/commits/main
