@@ -19,6 +19,10 @@ the notes of the version's GitHub Release.
 
 ### Changed
 
+
+### Fixed
+
+- Manifest: the `username` config field now uses the `string` type, as the store requires.
 - SDK `@gladysassistant/integration-sdk` checked: already at the latest version (0.16.1).
 
 ### Removed
