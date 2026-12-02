@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 534" width="800" height="534">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5b2a86"/>
+      <stop offset="1" stop-color="#2b1250"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="534" fill="url(#bg)"/>
+  <g fill="none" stroke="#ffffff" stroke-width="22" stroke-linecap="round">
+    <path d="M240 250 Q400 110 560 250" opacity="0.45"/>
+    <path d="M285 295 Q400 195 515 295" opacity="0.7"/>
+    <path d="M330 340 Q400 280 470 340"/>
+  </g>
+  <circle cx="400" cy="385" r="22" fill="#ffd23f"/>
+  <text x="400" y="85" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="60" font-weight="700" fill="#ffffff">Aussie Broadband</text>
+  <rect x="200" y="450" width="400" height="26" rx="13" fill="#ffffff" opacity="0.2"/>
+  <rect x="200" y="450" width="260" height="26" rx="13" fill="#ffd23f"/>
+</svg>

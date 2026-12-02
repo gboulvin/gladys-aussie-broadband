@@ -2,7 +2,7 @@
 
 Aussie Broadband internet provider: data usage, service status
 
-_Intégration Aussie Broadband pour Gladys Assistant._
+Reads the data usage and quota of your Aussie Broadband (Australia) broadband services from the My Aussie cloud portal.
 
 An external integration for [Gladys Assistant](https://gladysassistant.com), built with the official SDK [`@gladysassistant/integration-sdk`](https://github.com/GladysAssistant/integration-sdk-js) (`^0.16.1`), from the [official JavaScript template](https://github.com/GladysAssistant/integration-template-js).
 
