@@ -44,7 +44,7 @@
     },
     {
       "key": "username",
-      "type": "text",
+      "type": "string",
       "label": {
         "en": "Username",
         "fr": "Identifiant",

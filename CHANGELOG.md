@@ -21,6 +21,10 @@ the notes of the version's GitHub Release.
 
 - SDK `@gladysassistant/integration-sdk` checked: already at the latest version (0.16.1).
 
+### Fixed
+
+- Manifest: the `username` config field now uses the `string` type, as the store requires.
+
 ### Removed
 
 - The template's demo devices (weather station, plug, light, switch, motion sensor, camera), Open-Meteo driver, demo scene entries and widget.
